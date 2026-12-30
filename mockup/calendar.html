@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>대기 근무표 시안</title>
+<meta name="claude:search" content="가짜 이름으로 만든 월간 대기 근무표 시안. 휴대폰에서 달력과 순번별 배정 결과를 보고, 근무 교환과 대신 서 주기를 요청하고 수락한다. 관리자는 순번을 바꿔 다음 달을 채우고, 주 뒤바뀜, 인원 이탈, 파견 같은 우발상황을 미리보기로 확인한 뒤 반영한다. 근무 달력, 당번표.">
+<style>
+:root{color-scheme:light;--ink:#17212b;--sub:#5b6875;--line:#dde3e8;--bg:#eef1f4;--card:#fff;--navy:#1d3d5c;--em:#b3401f;--emb:#fbe9e3;--fo:#1f6288;--fob:#e4f0f7;--me:#ffe08a;--red:#c22f2f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+button:focus-visible{outline:3px solid #e0a100;outline-offset:1px}
+#app{max-width:412px;min-height:100vh;margin:0 auto;background:var(--card);padding-bottom:76px;position:relative}
+header{background:var(--navy);color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:17px}
+.role{display:flex;border:1px solid #ffffff80;border-radius:8px;overflow:hidden}
+.role button{padding:7px 12px;font-size:13px}.role .on{background:#fff;color:var(--navy);font-weight:700}
+main{padding:12px}
+main h1{font-size:20px;margin:0 0 8px}
+.next{border-left:5px solid var(--em);background:var(--emb);padding:10px 12px;border-radius:0 8px 8px 0;margin-bottom:12px}
+.next.fo{border-color:var(--fo);background:var(--fob)}
+.next strong{display:block;font-size:19px}
+.month{display:flex;align-items:center;justify-content:space-between;margin:4px 0 8px}
+.month h1{margin:0}
+.month button{width:44px;height:44px;text-align:center;font-size:22px}
+.month button:disabled{opacity:.25}
+.tag{font-size:12px;padding:2px 7px;border-radius:5px;background:#e8ecef;font-weight:600;vertical-align:middle}
+.dow,.wk{display:grid;grid-template-columns:repeat(7,1fr)}
+.dow span{text-align:center;font-size:12px;color:var(--sub);padding:3px 0}
+.wl{font-size:12px;font-weight:700;padding:3px 7px;margin-top:6px;border-radius:5px 5px 0 0}
+.wl.em{background:var(--emb);color:var(--em)}.wl.fo{background:var(--fob);color:var(--fo)}
+.day{border:1px solid var(--line);margin:0 -1px -1px 0;min-height:88px;padding:2px;text-align:center;display:block;width:100%}
+.day.today{outline:2px solid var(--navy);outline-offset:-2px}
+.day.past{opacity:.5}
+.d{display:block;font-size:12px;font-weight:700}
+.hol .d{color:var(--red)}
+.p{display:block;font-size:10.5px;line-height:1.35;border-radius:3px;white-space:nowrap}
+.p.s0.em{color:var(--em)}.p.fo{color:var(--fo)}.p.s1{color:var(--fo)}
+.p.mid{border-top:1px dashed var(--line)}
+.p.me{background:var(--me);color:var(--ink);font-weight:700}
+.p.vac{background:var(--red);color:#fff;font-weight:700}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:412px;display:flex;background:#fff;border-top:1px solid var(--line);z-index:2}
+nav button{flex:1 1 auto;text-align:center;padding:16px 2px;color:var(--sub);font-size:14px;white-space:nowrap}nav .on{color:var(--navy);font-weight:700;box-shadow:inset 0 3px var(--navy)}
+.btn{display:block;width:100%;text-align:center;background:var(--navy);color:#fff;padding:12px;border-radius:8px;font-weight:700;margin-top:10px}
+.btn.sec{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+.row{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:9px 0;width:100%;min-height:48px}
+.row .g{flex:1}.sm{font-size:13px;color:var(--sub)}
+.mini{border:1px solid var(--line);border-radius:7px;min-width:44px;min-height:40px;padding:0 10px;text-align:center;font-size:13px}
+.mini.off{background:var(--red);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chips button{border:1px solid var(--line);border-radius:7px;padding:9px 11px;font-size:13px}.chips .on{background:var(--navy);color:#fff}
+#shade{position:fixed;inset:0;background:#0008;z-index:3;display:flex;align-items:flex-end;justify-content:center}
+#shade[hidden]{display:none}
+#sheet{background:#fff;width:100%;max-width:412px;max-height:82vh;overflow:auto;border-radius:14px 14px 0 0;padding:16px}
+#sheet h2{font-size:18px;margin:0 0 6px}h3{font-size:14px;margin:14px 0 0}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 4px;border-bottom:1px solid var(--line);font-size:14px}th{font-size:13px;color:var(--sub)}.gap td{border-top:3px solid var(--navy)}
+.chg{text-decoration:underline;text-underline-offset:2px}
+.who{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;color:var(--sub);margin-bottom:10px}
+select{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink)}
+.pend{border:1px solid #d9a400;background:#fff8e0;border-radius:8px;padding:10px 12px;margin-bottom:12px}
+.old{color:var(--sub);text-decoration:line-through}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="shade" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
+<script>
+// 시안용 가짜 자료. 새로 고침하면 처음 상태로 돌아간다.
+const TODAY='2027-01-05', MONTHS=[[2027,1],[2027,2]], RR=['정','부'];
+const QN={wd:'평일',pre:'휴일 전 평일',hol:'휴일',fest:'명절'};
+const SPECIAL={'2027-01-01':['hol','신정'],'2027-02-06':['fest','설 연휴'],'2027-02-07':['fest','설날'],'2027-02-08':['fest','설 연휴'],'2027-02-09':['hol','대체공휴일'],'2027-03-01':['hol','삼일절']};
+const QK={'em-wd':'긴급주 평일','em-pre':'긴급주 휴일 전','em-hol':'긴급주 휴일','fo-wd':'후속주 평일','fo-pre':'후속주 휴일 전','fo-hol':'후속주 휴일',fest:'명절'};
+const clone=x=>JSON.parse(JSON.stringify(x));
+const pilots={정:[],부:[]};
+for(const r of RR)for(let i=1;i<=9;i++)pilots[r].push(r+'-0'+i);
+const order0={}; // 1월 시작 순번
+Object.keys(QK).forEach((q,k)=>{order0[q]={};for(const r of RR){const s=(k*2+(r==='부'?3:0))%9;order0[q][r]=[...pilots[r].slice(s),...pilots[r].slice(0,s)]}});
+let order=clone(order0); // 관리자가 손보는 2월 시작 순번
+// evs: 우발상황, ops: 교환·대신 서기·자원·관리자 변경. 표는 언제나 순번 + evs + ops로 다시 계산한다.
+const S={admin:false,tab:'cal',m:0,q:'em-hol',r:'정',pub:[true,false],off:new Set(),offA:[],feb:null,dirty:false,log:[],me:'정-03',reqs:[],evs:[],ops:[],notices:[],next:null};
+
+// ---- 날짜 ----
+const pad=n=>String(n).padStart(2,'0');
+const D=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const add=(s,n)=>{const d=D(s);d.setDate(d.getDate()+n);return iso(d)};
+const isOff=s=>!!SPECIAL[s]||[0,6].includes(D(s).getDay());
+const kind=s=>SPECIAL[s]?SPECIAL[s][0]:isOff(s)?'hol':isOff(add(s,1))?'pre':'wd';
+const monday=s=>add(s,-((D(s).getDay()+6)%7));
+const fmt=s=>{const d=D(s);return (d.getMonth()+1)+'월 '+d.getDate()+'일('+'일월화수목금토'[d.getDay()]+')'};
+const days=m=>{const[y,mo]=MONTHS[m];return Array.from({length:new Date(y,mo,0).getDate()},(_,i)=>y+'-'+pad(mo)+'-'+pad(i+1))};
+const mi=s=>MONTHS.findIndex(([y,m])=>s.startsWith(y+'-'+pad(m)));
+const horizon=()=>[...days(0),...days(1)];
+
+// ---- 우발상황이 날짜에 미치는 영향 ----
+const inEv=(e,s)=>s>=e.from&&(!e.end||s<e.end); // end는 정상으로 돌아오는 첫날, 없으면 미정
+const dep=s=>S.evs.find(e=>e.t==='dep'&&inEv(e,s));
+const crew=s=>{const e=dep(s);return e?e.segs.filter(g=>g.from<=s).sort((a,b)=>a.from.localeCompare(b.from)).pop():null};
+const outEv=(p,s)=>S.evs.find(e=>e.t==='out'&&e.p===p&&inEv(e,s));
+const baseEm=s=>Math.round((D(monday(s))-D('2027-01-04'))/6048e5)%2===0;
+const flips=(s,redo)=>S.evs.filter(e=>e.t==='flip'&&s>=e.from&&(!redo||e.mode==='redo')&&(e.all?monday(s)>=e.wk:[e.wk,add(e.wk,7)].includes(monday(s)))).length;
+const emWeek=s=>!dep(s)&&baseEm(s)!==(flips(s)%2===1);      // 근무 이름을 정한다
+const qEm=s=>!dep(s)&&baseEm(s)!==(flips(s,true)%2===1);    // 어느 순번을 쓸지 정한다
+// 하루 근무는 모두 4명이다. 파견 중에는 2명이 파견 긴급대기라서 부대에는 후속대기 한 자리(정·부)만 남는다.
+const slots=s=>dep(s)?['후속대기']:emWeek(s)?['긴급대기','후속대기']:['후속대기1','후속대기2'];
+const at=(s,k)=>`${fmt(s)} ${slots(s)[k]||'(파견으로 없어진 자리)'}`;
+const qkey=s=>kind(s)==='fest'?'fest':(qEm(s)?'em-':'fo-')+kind(s);
+// 편성에서 빼는 사람: 파견 나간 편성, 공개 전 달의 이탈자, 그달 제외 인원
+const excl=s=>{const c=crew(s);return [...(c?[c.정,c.부]:[]),...S.evs.filter(e=>e.t==='out'&&inEv(e,s)&&!e.pub[mi(s)]).map(e=>e.p),...(mi(s)===1?S.offA:[])]};
+const runKey=s=>qkey(s)+'|'+(kind(s)==='fest'?'':monday(s))+'|'+excl(s).join()+(dep(s)?'|파견':'');
+
+// ---- 배정 ----
+// 날짜마다 자기 순번만 본다. 맨 앞이 앞자리, 다음이 뒷자리이고 한 칸씩 넘어간다.
+// 휴일과 명절은 붙어 있는 날을 한 묶음으로 보고 그 안에서 끝낸다.
+// 이틀: (가,나)(나,가), 사흘: (가,나)(나,다)(다,가). 다음 묶음은 새 사람부터.
+// 하루뿐이면 다음 묶음은 뒷자리였던 (나)부터. 휴일은 주가 바뀌면 묶음이 끊긴다.
+const orig={}, duty={}, vac={}; // orig: 순번대로 편성한 결과, duty: 교환까지 반영한 결과, vac: 빈자리의 원래 사람
+function fill(m,q){
+  for(const s of days(m)){
+    const pv=add(s,-1);
+    if(dep(s)){ // 파견 중: 후속대기 주의 순번에서 하루 한 명씩 차례로. 파견 나간 사람의 차례는 지나간 것으로 친다.
+      const x=excl(s); orig[s]=[{}];
+      for(const r of RR){const o=q[qkey(s)][r],p=o.find(p=>!x.includes(p));orig[s][0][r]=p;o.push(...o.splice(0,o.indexOf(p)+1))}
+      continue;
+    }
+    if(isOff(s)){
+      if(orig[pv]&&runKey(pv)===runKey(s))continue; // 묶음 첫날에 한꺼번에 채웠다
+      const run=[s]; while(runKey(add(run[run.length-1],1))===runKey(s))run.push(add(run[run.length-1],1));
+      const x=excl(s); run.forEach(d=>orig[d]=[{},{}]);
+      for(const r of RR){
+        const o=q[qkey(s)][r], g=o.filter(p=>!x.includes(p)).slice(0,Math.max(2,run.length));
+        run.forEach((d,i)=>{orig[d][0][r]=g[i];orig[d][1][r]=g[(i+1)%g.length]});
+        o.push(...o.splice(0,o.indexOf(g[g.length-1])+(run.length>1?1:0)));
+      }
+      continue;
+    }
+    const x=excl(s); orig[s]=[{},{}];
+    for(const r of RR){
+      const o=q[qkey(s)][r], on=o.filter(p=>!x.includes(p));
+      orig[s][0][r]=on[0]; orig[s][1][r]=on[1];
+      o.push(...o.splice(0,o.indexOf(on[1])));
+    }
+  }
+}
+const inCrew=(s,p)=>{const c=crew(s);return !!c&&c[p[0]]===p};
+const find=(s,p)=>{for(let k=0;k<duty[s].length;k++)if(duty[s][k][p[0]]===p)return k;return -1};
+const free=(s,p)=>find(s,p)<0&&!inCrew(s,p)&&!outEv(p,s);
+// 변경 하나를 통째로 적용한다. 편성이 바뀌어 성립하지 않으면 아무것도 바꾸지 않는다.
+function apply(op){
+  if(!op.legs.every(([s,k,r,from,to])=>duty[s][k]&&(op.force||duty[s][k][r]===from)&&!inCrew(s,to)&&(!op.vol||outEv(from,s))))return false;
+  const was=op.legs.map(([s,k,r])=>duty[s][k][r]);
+  op.legs.forEach(([s,k,r,,to])=>duty[s][k][r]=to);
+  if(op.legs.some(([s,,r])=>duty[s][1]&&duty[s][0][r]===duty[s][1][r])){op.legs.forEach(([s,k,r],i)=>duty[s][k][r]=was[i]);return false}
+  return true;
+}
+function rebuild(){
+  for(const o of [orig,duty,vac])for(const k in o)delete o[k];
+  const q=clone(order0); fill(0,q);
+  if(S.feb)fill(1,clone(S.feb));else{if(!S.dirty)order=clone(q);fill(1,q)}
+  for(const s of horizon())duty[s]=clone(orig[s]);
+  for(const op of S.ops)op.broken=!apply(op);
+  for(const s of horizon())for(let k=0;k<duty[s].length;k++)for(const r of RR){const p=duty[s][k][r];if(outEv(p,s)){vac[s+'|'+k+'|'+r]=p;duty[s][k][r]=''}}
+}
+rebuild();
+
+const isPub=s=>S.pub[mi(s)];
+const all=()=>horizon().filter(s=>S.admin||isPub(s));
+const cnt=(p,m)=>days(m).filter(s=>find(s,p)>=0).length;
+const log=(who,t)=>S.log.unshift({t:new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}),who,txt:t});
+const $=id=>document.getElementById(id);
+const nm=p=>p||'<b style="color:var(--red)">모집</b>';
+
+// ---- 달력 ----
+const who=()=>`<label class="who">시안용: 보는 사람 <select id="me">${[...pilots.정,...pilots.부].map(p=>`<option${p===S.me?' selected':''}>${p}</option>`).join('')}</select></label>`;
+const vacs=()=>Object.keys(vac).filter(v=>{const[s,k,r]=v.split('|');return s>=TODAY&&isPub(s)&&!duty[s][k][r]}).sort();
+const myVacs=()=>vacs().filter(v=>v.endsWith(S.me[0])&&free(v.slice(0,10),S.me));
+const myNotes=()=>S.notices.filter(n=>n.people[S.me]&&!n.people[S.me].ok);
+function cal(){
+  const m=S.m,[y,mo]=MONTHS[m];let h='';
+  if(!S.admin){
+    h+=who();
+    myNotes().forEach(n=>h+=`<div class="pend"><b>근무가 바뀌었습니다</b><br>${n.title}<br>${n.people[S.me].lines.join('<br>')}<button class="btn" data-a="read" data-v="${S.notices.indexOf(n)}">확인했습니다</button></div>`);
+    const n=all().find(s=>s>=TODAY&&(find(s,S.me)>=0||inCrew(s,S.me)));
+    if(n){const c=inCrew(n,S.me),k=find(n,S.me),o=S.me[0]==='정'?'부':'정';h+=`<div class="next ${c||(emWeek(n)&&k===0)?'':'fo'}"><span class="sm">내 다음 근무 (${S.me})</span><strong>${c?fmt(n)+' 긴급대기(파견)':at(n,k)}</strong>함께: ${nm(c?crew(n)[o]:duty[n][k][o])}</div>`}
+    const c=inbox().length, v=myVacs().length;
+    if(v)h+=`<button class="btn" style="margin:0 0 12px;background:var(--red)" data-a="tab" data-v="swap">빈 근무 ${v}건, 설 수 있는지 보기</button>`;
+    if(c)h+=`<button class="btn" style="margin:0 0 12px" data-a="tab" data-v="swap">받은 교환 요청 ${c}건 보기</button>`;
+  }else if(vacs().length)h+=`<div class="pend"><b>아직 비어 있는 근무 ${vacs().length}건</b><br>자원자를 기다리는 중입니다. 날짜를 눌러 직접 넣을 수도 있습니다.</div>`;
+  h+=`<div class="month"><button data-a="m0" aria-label="이전 달" ${m?'':'disabled'}>‹</button><h1>${y}년 ${mo}월 ${S.pub[m]?'':'<span class="tag">공개 전</span>'}</h1><button data-a="m1" aria-label="다음 달" ${m?'disabled':''}>›</button></div>`;
+  if(!S.admin&&!S.pub[m])return h+'<p>관리자가 아직 2월 근무표를 공개하지 않았습니다.</p>';
+  if(S.admin&&m)h+=S.pub[1]?'<p class="sm">공개한 달입니다. 바꿀 날짜를 눌러 한 명씩 고치거나 「상황」을 이용하세요.</p>':'<button class="btn" data-a="publish">2월 근무표 공개하기</button><button class="btn sec" data-a="refill">순번대로 다시 채우기</button>';
+  h+='<div class="dow">'+[...'월화수목금토일'].map(x=>`<span>${x}</span>`).join('')+'</div>';
+  const ds=days(m);
+  for(let w=monday(ds[0]);w<=ds[ds.length-1];w=add(w,7)){
+    const wd=[0,1,2,3,4,5,6].map(i=>add(w,i)).filter(s=>ds.includes(s));
+    const ty=[...new Set(wd.map(s=>dep(s)?'dep':emWeek(s)?'em':'fo'))];
+    const txt=ty.length>1?'주중에 바뀌는 주: 날짜를 눌러 확인':{dep:'파견 중: 부대는 후속대기만',em:'긴급대기 주: 위 긴급, 아래 후속',fo:'후속대기 주: 위 후속1, 아래 후속2'}[ty[0]];
+    const cs=[...new Set(wd.map(crew).filter(Boolean))].map(c=>`<br>긴급대기(파견): ${c.정}, ${c.부}${c.from>w?` (${D(c.from).getDate()}일부터)`:''}`).join('');
+    h+=`<div class="wl ${ty[0]==='em'?'em':'fo'}">${txt}${wd.some(s=>flips(s)%2)?' (뒤바뀜)':''}${cs}</div><div class="wk">`;
+    for(let i=0;i<7;i++){
+      const s=add(w,i); if(!ds.includes(s)){h+='<span></span>';continue}
+      h+=`<button class="day ${isOff(s)?'hol':''} ${s===TODAY?'today':''} ${s<TODAY?'past':''}" data-a="day" data-v="${s}"><span class="d">${D(s).getDate()}</span>`;
+      duty[s].forEach((x,k)=>RR.forEach((r,j)=>h+=`<span class="p s${k} ${emWeek(s)?'em':'fo'} ${k&&!j?'mid':''} ${x[r]?'':'vac'} ${!S.admin&&x[r]===S.me?'me':''} ${x[r]&&x[r]!==orig[s][k][r]?'chg':''}">${x[r]||'모집'}</span>`));
+      h+='</button>';
+    }
+    h+='</div>';
+  }
+  return h+'<p class="sm">밑줄은 순번대로 편성한 사람에서 바뀐 근무입니다.</p>';
+}
+const openSheet=h=>{$('sheet').innerHTML=h+'<button class="btn sec" data-a="close">닫기</button>';$('shade').hidden=false;$('sheet').scrollTop=0};
+const closeSheet=()=>{$('shade').hidden=true};
+function day(s){
+  const c=crew(s);
+  let h=`<h2>${fmt(s)}</h2><span class="tag">${QK[qkey(s)]} 순번</span> ${SPECIAL[s]?SPECIAL[s][1]:''}`;
+  if(c)h+=`<h3>긴급대기(파견)</h3><div class="row"><b>${c.정}, ${c.부}</b></div>`;
+  duty[s].forEach((x,k)=>{h+=`<h3>${slots(s)[k]}</h3>`;for(const r of RR)h+=`<div class="row"><span class="g">${r}조종사 <b>${nm(x[r])}</b>${x[r]!==orig[s][k][r]?`<br><span class="sm">순번 편성: ${orig[s][k][r]}</span>`:''}</span>${S.admin?`<button class="mini" data-a="pick" data-v="${s}|${k}|${r}">바꾸기</button>`:''}</div>`});
+  if(!S.admin&&find(s,S.me)>=0&&s>=TODAY)h+=`<button class="btn" data-a="swap" data-v="${s}">이 근무 교환 요청하기</button>`;
+  openSheet(h);
+}
+function pick(v){
+  const[s,k,r]=v.split('|'),m=mi(s);
+  const c=pilots[r].filter(p=>free(s,p)&&!(m&&S.offA.includes(p))).sort((a,b)=>cnt(a,m)-cnt(b,m));
+  openSheet(`<h2>${at(s,k)}</h2><p>${duty[s][k][r]||vac[v]} 대신 설 사람. 이달 근무가 적은 순서입니다.</p>`+c.map(p=>`<button class="row" data-a="set" data-v="${v}|${p}"><b class="g">${p}</b><span class="sm">이달 ${cnt(p,m)}회</span></button>`).join(''));
+}
+
+// ---- 근무 교환 ----
+// p의 (a일 i자리) ↔ q의 (b일 j자리). cover가 붙으면 맞교환 없이 q가 대신 서 준다.
+// 상대가 수락하면 바로 확정된다. 순번은 건드리지 않는다.
+const can=x=>x.cover?canCover(x):canSwap(x);
+const canCover=({p,a,i,q})=>i>=0&&p!==q&&p[0]===q[0]&&a>=TODAY&&isPub(a)&&find(a,p)===i&&free(a,q);
+const canSwap=({p,a,i,q,b,j})=>i>=0&&j>=0&&p!==q&&p[0]===q[0]&&a>=TODAY&&b>=TODAY&&isPub(a)&&isPub(b)
+  &&find(a,p)===i&&find(b,q)===j&&(a===b||(free(a,q)&&free(b,p)));
+// 대신 서 준 횟수: 양수면 내가 q에게 갚을 근무, 음수면 받을 근무. 서로 서 주면 상쇄된다.
+const covers=(p,q)=>S.reqs.filter(x=>x.cover&&x.op&&!x.op.broken&&((x.p===p&&x.q===q)||(x.p===q&&x.q===p)));
+const debt=(p,q)=>covers(p,q).reduce((n,x)=>n+(x.p===p?1:-1),0);
+const debtTxt=n=>n>0?`내가 갚을 근무 ${n}회`:n<0?`내가 받을 근무 ${-n}회`:'서로 갚음';
+const inbox=()=>S.reqs.filter(x=>x.st==='대기'&&x.q===S.me);
+const sweep=()=>S.reqs.forEach(x=>{if(x.st==='대기'&&!can(x))x.st='근무가 바뀌어 자동 취소'});
+const offers=(a,q)=>all().map(b=>({p:S.me,a,i:find(a,S.me),q,b,j:find(b,q)})).filter(can);
+function swap(a){
+  openSheet(`<h2>누구에게 부탁할까요?</h2><p>내 근무: ${at(a,find(a,S.me))}<br>같은 자격만 나옵니다.</p>`+pilots[S.me[0]].filter(q=>q!==S.me).map(q=>{
+    const n=offers(a,q).length, d=debt(S.me,q);
+    return n||canCover({p:S.me,a,i:find(a,S.me),q})?`<button class="row" data-a="dates" data-v="${a}|${q}"><span class="g"><b>${q}</b>${d?`<br><span class="sm">${debtTxt(d)}</span>`:''}</span><span class="sm">맞바꿀 수 있는 날 ${n}일</span></button>`:`<div class="row sm"><span class="g">${q}</span>부탁할 수 없음</div>`}).join(''));
+}
+function dates(v){
+  const[a,q]=v.split('|');
+  const cov=canCover({p:S.me,a,i:find(a,S.me),q});
+  openSheet(`<h2>${q}에게 부탁하기</h2><p>내 근무: ${at(a,find(a,S.me))} (${QN[kind(a)]})</p>`+(cov?`<button class="btn" data-a="ask" data-v="${a}|${q}|cover">맞교환 없이 대신 서 달라고 하기</button>`:'')+'<h3>또는 이 근무와 맞바꾸기</h3>'+offers(a,q).map(x=>`<button class="row" data-a="ask" data-v="${a}|${q}|${x.b}"><span class="g"><b>${at(x.b,x.j)}</b></span><span class="sm">${QN[kind(x.b)]}</span></button>`).join('')+`<button class="btn sec" data-a="swap" data-v="${a}">상대 다시 고르기</button>`);
+}
+function ask(v){
+  const[a,q,b]=v.split('|');
+  if(b==='cover')return openSheet(`<h2>이렇게 요청할까요?</h2><p>${q}에게 대신 서 달라고 할 근무<br><b>${at(a,find(a,S.me))}</b></p><p class="sm">상대가 수락하면 바로 확정되고, 대신 서 준 횟수에 1회가 더해집니다.</p><button class="btn" data-a="send" data-v="${v}">대신 서 달라고 요청하기</button>`);
+  openSheet(`<h2>이렇게 요청할까요?</h2><p>내가 서게 될 근무<br><b>${at(b,find(b,q))}</b></p><p>${q}에게 넘길 근무<br><b>${at(a,find(a,S.me))}</b></p><p class="sm">상대가 수락하면 바로 확정됩니다.</p><button class="btn" data-a="send" data-v="${v}">교환 요청 보내기</button>`);
+}
+function ledger(){
+  const l=pilots[S.me[0]].filter(q=>covers(S.me,q).length);
+  return l.length?'<h3>대신 서 준 근무</h3>'+l.map(q=>`<div class="row"><div class="g"><b>${q}</b> <span class="tag">${debtTxt(debt(S.me,q))}</span>${covers(S.me,q).map(x=>`<br><span class="sm">${at(x.a,x.i)}, ${QN[kind(x.a)]}: ${x.p}의 근무를 ${x.q}에게 넘김</span>`).join('')}</div></div>`).join(''):'';
+}
+function swaps(){
+  const card=x=>{
+    const mine=x.p===S.me, other=x.cover?'없음 (대신 서 주기)':at(x.b,x.j), give=mine?at(x.a,x.i):other, get=mine?other:at(x.a,x.i), id=S.reqs.indexOf(x), st=x.op&&x.op.broken?'상황 조치로 무효':x.st;
+    return `<div class="${st==='대기'?'pend':'row'}"><div class="g"><b>${mine?`보낸 요청 → ${x.q}`:`받은 요청 ← ${x.p}`}</b> <span class="tag">${st}</span><br>내가 넘길 근무: ${give}<br>내가 설 근무: ${get}${st!=='대기'?'':mine?`<button class="btn sec" data-a="cancel" data-v="${id}">요청 취소</button>`:`<button class="btn" data-a="accept" data-v="${id}">수락하고 바로 확정</button><button class="btn sec" data-a="decline" data-v="${id}">거절</button>`}</div></div>`};
+  const l=S.reqs.filter(x=>x.p===S.me||x.q===S.me).reverse(), w=l.filter(x=>x.st==='대기'), d=l.filter(x=>x.st!=='대기'), v=myVacs();
+  return who()+(v.length?'<h1>빈 근무</h1>'+v.map(x=>{const[s,k]=x.split('|');return `<div class="pend"><b>${at(s,k)}</b> <span class="tag">${QN[kind(s)]}</span><br>${vac[x]} 자리가 비었습니다.<button class="btn" data-a="vol" data-v="${x}">내가 서겠습니다</button></div>`}).join(''):'')
+   +'<h1>근무 교환</h1>'+(w.length?w.map(card).join(''):'<p>기다리는 요청이 없습니다. 달력에서 내 근무 날짜를 누르면 교환을 요청할 수 있습니다.</p>')+ledger()+(d.length?'<h3>끝난 요청</h3>'+d.map(card).join(''):'');
+}
+
+// ---- 상황 조치 (관리자) ----
+const snap=()=>Object.fromEntries(horizon().map(s=>{const c=crew(s);return [s,[...(c?[['긴급대기(파견)',c.정,c.부]]:[]),...duty[s].map((x,k)=>[slots(s)[k],x.정,x.부])]]}));
+const roleOf=(l,p)=>{const x=l.find(x=>x[1]===p||x[2]===p);return x?x[0]:'없음'};
+// evs를 바꿨을 때의 결과를 계산만 하고 원래대로 돌려놓는다.
+function trial(evs){
+  const keep=S.evs, before=snap(), ok=S.ops.filter(o=>!o.broken);
+  S.evs=evs; rebuild(); const after=snap(), broken=ok.filter(o=>o.broken), empty=vacs().length;
+  S.evs=keep; rebuild();
+  const ds=horizon().filter(s=>JSON.stringify(before[s])!==JSON.stringify(after[s])), people={};
+  for(const s of ds)if(isPub(s))for(const p of [...pilots.정,...pilots.부]){
+    const a=roleOf(before[s],p),b=roleOf(after[s],p); if(a!==b)(people[p]??={ok:false,lines:[]}).lines.push(`${fmt(s)}: ${a} → ${b}`)}
+  return {ds,people,broken,empty,before,after};
+}
+const sumTxt=t=>`바뀌는 날 ${t.ds.length}일, 근무가 바뀌는 사람 ${Object.keys(t.people).length}명, 깨지는 교환 ${t.broken.length}건`;
+function preview(evs,title){
+  const t=trial(evs), line=l=>l.map(x=>`${x[0]} ${nm(x[1])}, ${nm(x[2])}`).join('<br>'); S.next={evs,title};
+  openSheet(`<h2>미리보기</h2><p><b>${title}</b></p><p>${sumTxt(t)}${t.empty?`, 자원자가 필요한 자리 ${t.empty}개`:''}</p>`
+   +(t.broken.length?'<h3>깨지는 교환·변경</h3>'+t.broken.map(o=>`<div class="row sm">${o.txt}</div>`).join(''):'')
+   +`<button class="btn" data-a="commit">확정하고 알리기</button><h3>날짜별 변경</h3>`
+   +(t.ds.length?t.ds.map(s=>`<div class="row"><div class="g"><b>${fmt(s)}</b>${isPub(s)?'':' <span class="tag">공개 전</span>'}<br><span class="sm">전</span><div class="sm">${line(t.before[s])}</div><span class="sm">후</span><div>${line(t.after[s])}</div></div></div>`).join(''):'<p>바뀌는 근무가 없습니다.</p>'));
+}
+const opt=(v,t,sel)=>`<option value="${v}"${sel?' selected':''}>${t}</option>`;
+const dayOpts=from=>horizon().filter(s=>s>=from).map(s=>opt(s,fmt(s))).join('');
+const fld=(l,id,o)=>`<label class="who">${l} <select id="${id}">${o}</select></label>`;
+const trips=p=>S.evs.filter(e=>e.t==='dep').reduce((n,e)=>n+e.segs.filter(g=>g[p[0]]===p).length,0);
+const crewOpts=r=>[...pilots[r]].filter(p=>!outEv(p,TODAY)).sort((a,b)=>trips(a)-trips(b)).map(p=>opt(p,`${p} (파견 ${trips(p)}회)`)).join('');
+const evTxt=e=>e.t==='flip'?`${fmt(e.wk)} 주 뒤바뀜: ${e.all?'이후 격주도 계속 밀림':'다음 주와 맞바꿈'}, ${e.mode==='redo'?'순번대로 다시 편성':'사람은 그대로'}`:e.t==='out'?`${e.p} 빠짐: ${fmt(e.from)}부터, 복귀 ${e.end?fmt(e.end):'미정'}`:`파견: ${fmt(e.from)}부터, 종료 ${e.end?fmt(e.end):'미정'}`;
+function sit(){
+  let h='<h1>우발상황 조치</h1><button class="btn" data-a="flipWk">긴급대기 주와 후속대기 주가 뒤바뀜</button><button class="btn" data-a="outForm">인원이 갑자기 빠짐</button><button class="btn" data-a="depForm">긴급대기 파견 전개</button><p class="sm">확정하기 전에 바뀌는 근무를 먼저 보여 줍니다. 지난 날짜는 바뀌지 않습니다.</p>';
+  if(S.evs.length)h+='<h3>적용 중인 상황</h3>'+S.evs.map((e,i)=>`<div class="pend" style="margin-top:8px"><b>${evTxt(e)}</b>${e.t==='dep'?e.segs.map(g=>`<br>${fmt(g.from)}부터 ${g.정}, ${g.부}`).join('')+`<button class="btn" data-a="segForm" data-v="${i}">교대 추가</button>`:''}${e.t==='flip'?'':`<button class="btn sec" data-a="endForm" data-v="${i}">${e.t==='dep'?'파견 종료일':'복귀일'} 정하기</button>`}<button class="btn sec" data-a="undo" data-v="${i}">이 조치 되돌리기</button></div>`).join('');
+  if(S.notices.length)h+='<h3>확인 여부</h3>'+[...S.notices].reverse().map(n=>{const p=Object.keys(n.people),u=p.filter(x=>!n.people[x].ok);return `<div class="row"><div class="g">${n.title}<br><span class="sm">${p.length?`${p.length}명 중 ${p.length-u.length}명 확인`:'알릴 사람 없음'}${u.length?`. 미확인: ${u.join(', ')}`:''}</span></div></div>`}).join('');
+  return h;
+}
+const flipEv=(wk,all,mode)=>({t:'flip',wk,from:wk<TODAY?TODAY:wk,all,mode});
+function flipWk(){
+  const l=[...new Set(horizon().filter(s=>s>=TODAY&&!dep(s)).map(monday))];
+  openSheet('<h2>어느 주부터 바뀌었나요?</h2>'+l.map(w=>{const s=w<TODAY?TODAY:w;return `<button class="row" data-a="flipOpt" data-v="${w}|0"><b class="g">${fmt(w)} 주</b><span class="sm">${emWeek(s)?'긴급 → 후속':'후속 → 긴급'}</span></button>`}).join(''));
+}
+function flipOpt(v){
+  const[w,al]=v.split('|'),all=al==='1';
+  const o=(mode,t,d)=>`<button class="row" data-a="flipGo" data-v="${v}|${mode}"><span class="g"><b>${t}</b><br>${d}<br><span class="sm">${sumTxt(trial([...S.evs,flipEv(w,all,mode)]))}</span></span></button>`;
+  openSheet(`<h2>${fmt(w)} 주 뒤바뀜</h2><h3>1. 그 뒤의 격주 순서를 확인해 주세요</h3><div class="chips" style="margin-top:8px"><button class="${all?'':'on'}" data-a="flipOpt" data-v="${w}|0">이 주와 다음 주만 맞바꿈</button><button class="${all?'on':''}" data-a="flipOpt" data-v="${w}|1">이후 격주도 계속 밀림</button></div><h3>2. 편성 방법을 고르세요</h3>`
+   +o('keep','편성된 사람 그대로','같은 날 같은 사람이 서고 근무 이름만 바뀝니다.')+o('redo','순번대로 다시 편성','바뀐 주에 맞는 순번으로 사람을 다시 넣습니다.'));
+}
+function outForm(){openSheet('<h2>인원이 빠짐</h2>'+fld('빠지는 사람','f1',[...pilots.정,...pilots.부].map(p=>opt(p,p)).join(''))+fld('언제부터','f2',dayOpts(TODAY))+fld('복귀하는 날','f3',opt('','미정')+dayOpts(add(TODAY,1)))+'<p class="sm">공개된 달은 빈자리로 두고 자원자를 받습니다. 공개 전인 달은 이 사람을 빼고 편성합니다.</p><button class="btn" data-a="outGo">미리보기</button>')}
+function depForm(){
+  if(S.evs.some(e=>e.t==='dep'&&!e.end))return openSheet('<h2>이미 파견 중입니다</h2><p>아래 「적용 중인 상황」에서 교대를 추가하거나 종료일을 정하세요.</p>');
+  openSheet('<h2>긴급대기 파견</h2>'+fld('시작하는 날','f1',horizon().filter(s=>s>=TODAY&&!dep(s)).map(s=>opt(s,fmt(s))).join(''))+fld('정조종사','f2',crewOpts('정'))+fld('부조종사','f3',crewOpts('부'))+'<p class="sm">종료일과 다음 편성은 몰라도 됩니다. 정해지는 날에 추가하세요. 남은 인원은 후속대기만 순번대로 섭니다.</p><button class="btn" data-a="depGo">미리보기</button>')}
+function segForm(i){const e=S.evs[i];openSheet('<h2>파견 교대 추가</h2>'+fld('교대하는 날','f1',horizon().filter(s=>s>=TODAY&&inEv(e,s)).map(s=>opt(s,fmt(s))).join(''))+fld('정조종사','f2',crewOpts('정'))+fld('부조종사','f3',crewOpts('부'))+`<p class="sm">파견 횟수가 적은 순서입니다. 같은 날 교대가 이미 있으면 새 편성으로 바뀝니다.</p><button class="btn" data-a="segGo" data-v="${i}">미리보기</button>`)}
+function endForm(i){const e=S.evs[i];openSheet(`<h2>${e.t==='dep'?'파견이 끝나고 원래대로 돌아오는 날':e.p+' 복귀하는 날'}</h2>`+fld('날짜','f1',opt('','미정')+dayOpts(add(e.from<TODAY?TODAY:e.from,1)))+`<button class="btn" data-a="endGo" data-v="${i}">미리보기</button>`)}
+const swapEv=(i,e)=>S.evs.map((x,j)=>j===+i?e:x);
+
+// ---- 순번, 확인, 기록 ----
+function ord(){
+  let h='<h1>순번과 투입 인원</h1><div class="chips">'+Object.entries(QK).map(([k,v])=>`<button class="${S.q===k?'on':''}" data-a="q" data-v="${k}">${v}</button>`).join('')+'</div><div class="chips">'+RR.map(r=>`<button class="${S.r===r?'on':''}" data-a="r" data-v="${r}">${r}조종사</button>`).join('')+'</div><p class="sm">2월 첫 날짜에 1번이 앞자리, 2번이 뒷자리를 섭니다. 1월 끝 순번에서 이어집니다. 바꾼 뒤 아래 단추를 눌러야 2월 표에 반영됩니다. 1월 표는 바뀌지 않습니다.</p>';
+  order[S.q][S.r].forEach((p,i)=>h+=`<div class="row"><b>${i+1}</b><span class="g">${p}</span><button class="mini ${S.off.has(p)?'off':''}" data-a="off" data-v="${p}">${S.off.has(p)?'2월 제외':'투입'}</button><button class="mini" data-a="up" data-v="${i}" aria-label="${p} 위로">▲</button><button class="mini" data-a="down" data-v="${i}" aria-label="${p} 아래로">▼</button></div>`);
+  return h+(S.pub[1]?'<p>2월은 이미 공개해서 다시 채울 수 없습니다.</p>':'<button class="btn" data-a="refill">2월 순번대로 다시 채우기</button>');
+}
+function seq(){
+  const ds=horizon().filter(s=>qkey(s)===S.q), run=/hol|fest/.test(S.q); // 검토용이라 공개 전인 달도 보인다
+  return '<h1>순번별로 확인</h1><div class="chips">'+Object.entries(QK).map(([k,v])=>`<button class="${S.q===k?'on':''}" data-a="q" data-v="${k}">${v}</button>`).join('')+`</div><p class="sm">「${QK[S.q]}」 순번이 쓰인 날짜의 순번 편성입니다. 교환한 내용은 달력에서 보입니다. ${run?'붙어 있는 날끼리 한 묶음입니다. 첫날 앞자리였던 사람이 마지막 날 뒷자리를 서고, 다음 묶음은 새 사람부터 시작합니다. 하루뿐인 묶음은 뒷자리였던 사람이 다음 묶음의 앞자리로 갑니다.':'뒷자리 사람이 바로 아랫줄의 앞자리로 갑니다.'}</p>`+
+  '<table><thead><tr><th>날짜</th><th>앞자리</th><th>뒷자리</th></tr></thead><tbody>'+ds.map((s,i)=>`<tr${i&&run&&runKey(ds[i-1])!==runKey(s)?' class="gap"':''}><td>${fmt(s)}</td>${[0,1].map(k=>orig[s][k]?`<td><span class="sm">${slots(s)[k]}</span><br>${orig[s][k].정}, ${orig[s][k].부}</td>`:'<td class="sm">파견 중 없음</td>').join('')}</tr>`).join('')+'</tbody></table>';
+}
+function hist(){
+  const v=S.ops.filter(o=>o.vol&&!o.broken), by={};
+  v.forEach(o=>{const[s,k,,from,to]=o.legs[0];(by[to]??=[]).push(`${at(s,k)}, ${QN[kind(s)]}: ${from} 자리`)});
+  return (v.length?'<h1>빈자리를 채운 근무</h1>'+Object.entries(by).map(([p,l])=>`<div class="row"><div class="g"><b>${p}</b> <span class="tag">${l.length}회</span><br><span class="sm">${l.join('<br>')}</span></div></div>`).join('')+'<br>':'')
+   +'<h1>변경 기록</h1>'+(S.log.length?S.log.map(l=>`<div class="row"><div class="g"><span class="sm">${l.t} · ${l.who}</span><br>${l.txt}</div></div>`).join(''):'<p>아직 변경이 없습니다. 근무를 교환하거나 관리자가 바꾸면 이전 근무자가 여기에 남습니다.</p>');
+}
+function draw(){
+  if((S.admin?['swap']:['ord','sit']).includes(S.tab))S.tab='cal';
+  const c=inbox().length+myVacs().length;
+  const tabs=[['cal','달력'],...(S.admin?[['sit','상황']]:[['swap','교환'+(c?` ${c}`:'')]]),...(S.admin?[['ord','순번']]:[]),['seq','순번별 확인'],['log','기록']];
+  $('app').innerHTML=`<header><b>대기 근무표</b><div class="role"><button class="${S.admin?'':'on'}" data-a="user">조종사</button><button class="${S.admin?'on':''}" data-a="admin">관리자</button></div></header><main>${{cal,sit,ord,seq,swap:swaps,log:hist}[S.tab]()}</main><nav>${tabs.map(([k,v])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-v="${k}">${v}</button>`).join('')}</nav>`;
+}
+function mv(i,n){const o=order[S.q][S.r],j=i+n;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];S.dirty=true}
+function doOp(op){S.ops.push(op);rebuild();sweep()}
+function volunteer(v,p,by){
+  const[s,k,r]=v.split('|');if(!vac[v]||duty[s][k][r]||!free(s,p))return;
+  const txt=`${at(s,k)}: ${vac[v]} → ${p}`;doOp({vol:true,txt,legs:[[s,+k,r,vac[v],p]]});log(by,txt);
+}
+const act={
+  user(){S.admin=false},admin(){S.admin=true},tab(v){S.tab=v;scrollTo(0,0)},m0(){S.m=0},m1(){S.m=1},q(v){S.q=v},r(v){S.r=v},
+  off(v){S.off.has(v)?S.off.delete(v):S.off.add(v)},
+  up(v){mv(+v,-1)},down(v){mv(+v,1)},
+  refill(){openSheet('<h2>2월을 다시 채울까요?</h2><p>2월에 직접 바꾼 내용이 모두 지워지고 순번대로 다시 채워집니다.</p><button class="btn" data-a="refillYes">다시 채우기</button>')},
+  refillYes(){closeSheet();if(S.pub[1])return;S.ops=S.ops.filter(o=>!o.legs.some(l=>mi(l[0])===1));S.offA=[...S.off];if(S.dirty)S.feb=clone(order);rebuild();log('관리자','2월 근무표를 순번대로 다시 채움');S.tab='cal';S.m=1},
+  publish(){if(!S.pub[1]){S.pub[1]=true;log('관리자','2월 근무표 공개')}},
+  day,pick,swap,close:closeSheet,
+  set(v){const[s,k,r,p]=v.split('|'),key=`${s}|${k}|${r}`;closeSheet();if(!duty[s][k][r])return volunteer(key,p,'관리자가 빈자리 채움');
+    const txt=`${at(s,k)}: ${duty[s][k][r]} → ${p}`;doOp({force:true,txt,legs:[[s,+k,r,duty[s][k][r],p]]});log('관리자',txt)},
+  dates,ask,
+  send(v){const[a,q,b]=v.split('|'),x={p:S.me,a,i:find(a,S.me),q,b,st:'대기',...(b==='cover'?{cover:true}:{j:find(b,q)})};
+    if(can(x)&&!S.reqs.some(y=>y.st==='대기'&&y.p===x.p&&y.q===q&&y.a===a&&y.b===b))S.reqs.push(x);
+    closeSheet();S.tab='swap'},
+  cancel(v){S.reqs[v].st='요청 취소'},
+  decline(v){S.reqs[v].st='거절'},
+  accept(v){const x=S.reqs[v];if(x.st!=='대기'||!can(x))return sweep();
+    const{p,a,i,q,b,j}=x,r=p[0],legs=[[a,i,r,p,q]];let txt=`${at(a,i)}: ${p} → ${q}`;
+    if(!x.cover){legs.push([b,j,r,q,p]);txt+=`<br>${at(b,j)}: ${q} → ${p}`}
+    x.st='확정';x.op={txt,legs};doOp(x.op);log(`${x.cover?'대신 서 주기':'교환'} (${p} 요청, ${q} 수락)`,txt)},
+  vol(v){volunteer(v,S.me,`${S.me} 자원`)},
+  read(v){S.notices[v].people[S.me].ok=true},
+  flipWk,flipOpt,outForm,depForm,segForm,endForm,
+  flipGo(v){const[w,al,mode]=v.split('|'),e=flipEv(w,al==='1',mode);preview([...S.evs,e],evTxt(e))},
+  outGo(){const e={t:'out',p:$('f1').value,from:$('f2').value,end:$('f3').value||null,pub:[...S.pub]};
+    if(e.end&&e.end<=e.from)return openSheet('<h2>날짜를 확인해 주세요</h2><p>복귀하는 날이 빠지는 날보다 뒤여야 합니다.</p><button class="btn" data-a="outForm">다시 입력</button>');
+    preview([...S.evs,e],evTxt(e))},
+  depGo(){const from=$('f1').value,e={t:'dep',from,end:null,segs:[{from,정:$('f2').value,부:$('f3').value}]};preview([...S.evs,e],`${evTxt(e)}, ${e.segs[0].정}, ${e.segs[0].부}`)},
+  segGo(i){const g={from:$('f1').value,정:$('f2').value,부:$('f3').value},e=clone(S.evs[i]);e.segs=[...e.segs.filter(x=>x.from!==g.from),g].sort((a,b)=>a.from.localeCompare(b.from));preview(swapEv(i,e),`파견 교대: ${fmt(g.from)}부터 ${g.정}, ${g.부}`)},
+  endGo(i){const e={...clone(S.evs[i]),end:$('f1').value||null};preview(swapEv(i,e),evTxt(e))},
+  undo(i){preview(S.evs.filter((_,j)=>j!==+i),`되돌리기: ${evTxt(S.evs[i])}`)},
+  commit(){const{evs,title}=S.next,t=trial(evs);S.evs=evs;rebuild();sweep();S.notices.push({title,people:t.people});log('관리자 상황 조치',`${title}<br>${sumTxt(t)}`);closeSheet()}
+};
+document.addEventListener('click',e=>{
+  if(e.target.id==='shade')return closeSheet();
+  const b=e.target.closest('[data-a]');if(!b)return;
+  act[b.dataset.a](b.dataset.v);draw();
+});
+document.addEventListener('change',e=>{if(e.target.id==='me'){S.me=e.target.value;draw()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+draw();
+</script>
+</body>
+</html>
