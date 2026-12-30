@@ -4,7 +4,8 @@ import { PGlite } from '@electric-sql/pglite';
 import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { acceptInvite } from '../supabase/functions/accept-invite/core.js';
-import { QUEUES, SEATS, fillMonth } from '../src/rules.js';
+import { SEATS, fillMonth } from '../src/rules.js';
+import { pilots, sampleOrders } from './sample.js';
 
 const MIGRATIONS = new URL('../supabase/migrations/', import.meta.url);
 
@@ -90,11 +91,7 @@ export async function createBackend(dataDir) {
   return { db, rpc, accept, createUser, handle, fresh, close: () => db.close() };
 }
 
-// ---- 가짜 자료: 시안과 같은 이름과 1월 순번 ----
-export const pilots = Object.fromEntries(SEATS.map(r => [r, Array.from({ length: 9 }, (_, i) => `${r}-0${i + 1}`)]));
-export const sampleOrders = () => Object.fromEntries(Object.keys(QUEUES).map((q, k) => [q, Object.fromEntries(SEATS.map(r => {
-  const s = (k * 2 + (r === '부' ? 3 : 0)) % 9; return [r, [...pilots[r].slice(s), ...pilots[r].slice(0, s)]];
-}))]));
+export { sampleOrders };
 
 /** 관리자, 예비 관리자(정-01이 겸함), 정-03은 등록한 상태. 나머지는 초대 전. 1월은 공개, 2월은 공개 전. */
 export async function seed(b) {

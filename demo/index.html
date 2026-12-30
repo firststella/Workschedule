@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>대기 근무표 체험판</title>
+<link rel="stylesheet" href="../src/style.css">
+<style>
+#demo{max-width:412px;margin:0 auto;background:#fff8e0;border-bottom:1px solid #d9a400;padding:8px 14px;font-size:13px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+#demo button{border:1px solid #d9a400;border-radius:7px;background:#fff;min-height:44px;padding:0 10px;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="demo"><span><b>체험판</b> · 모두 가짜 이름입니다. 바꾼 내용은 이 브라우저에만 남습니다.</span><button id="reset">처음부터</button></div>
+<div id="app"></div>
+<div id="shade" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
+<script type="module" src="../src/main.js"></script>
+<script type="module">
+import { createDemo } from './backend.js';
+document.getElementById('reset').addEventListener('click', () => {
+  if (!confirm('체험판에서 바꾼 내용을 지우고 처음부터 시작할까요?')) return;
+  createDemo(localStorage, sessionStorage).reset(); location.replace(location.pathname);
+});
+</script>
+</body>
+</html>
