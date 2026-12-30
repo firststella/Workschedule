@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { HOLIDAYS_READY, QUEUES, SEATS, SPECIAL, add, addMonth, daysOf, emWeek, fillMonth, iso, isOff, monday, queueOf, toDate } from './rules.js';
 
 const env = import.meta.env;
+const DEMO = import.meta.env.MODE === 'demo', TRY = import.meta.env.DEV || DEMO; // DEMO: 서버 없는 공개 체험판 (demo/)
 const db = createClient(env.VITE_SUPABASE_URL || (env.DEV ? location.origin : ''), env.VITE_SUPABASE_KEY || (env.DEV ? 'dev' : ''));
 
 const S = { view: 'load', me: null, tab: 'cal', month: null, data: {}, people: [], q: 'em-hol', r: '정', plan: null, invite: null, err: '' };
@@ -50,12 +51,12 @@ const errBox = () => S.err ? `<p class="err" role="alert">${esc(S.err)}</p>` : '
 const startView = () => `<header><b>대기 근무표</b></header><main><h1>휴대폰 등록</h1>${errBox()}
   <p>관리자에게 받은 링크를 열거나, 아래에 붙여 넣으세요. 한 번 등록하면 다음부터는 바로 열립니다.</p>
   <form data-f="paste"><label for="link">받은 링크</label><input id="link" autocomplete="off" required><button class="btn">이 휴대폰 등록하기</button></form>
-  ${import.meta.env.DEV ? '<h3>시험용: 바로 들어가기</h3>' + ['관리자', '정-01', '정-03'].map(c => `<button class="btn sec" data-a="dev" data-v="${c}">${c}</button>`).join('') : ''}</main>`;
+  ${TRY ? '<h3>시험용: 바로 들어가기</h3>' + ['관리자', '정-01', '정-03'].map(c => `<button class="btn sec" data-a="dev" data-v="${c}">${c}</button>`).join('') : ''}</main>`;
 function inviteView() {
   const copy = `<button class="btn" data-a="copy" data-v="${esc(location.origin + location.pathname + '#invite=' + S.invite)}">링크 복사</button>`;
   const reg = (cls, t) => `<button class="btn ${cls}" data-a="register">${t}</button>`;
   const body = inApp ? `<p><b>메신저 안에서 열렸습니다.</b> 여기서는 등록이 이어지지 않습니다. 링크를 복사해 Safari나 Chrome 주소창에 붙여 넣어 주세요.</p>${copy}`
-    : iosTab ? `<p>아이폰은 <b>홈 화면에 추가한 뒤</b> 등록해야 오래 유지됩니다.</p><p>1. 아래 단추로 링크를 복사합니다.<br>2. 공유 단추를 누르고 「홈 화면에 추가」를 고릅니다.<br>3. 새로 생긴 아이콘으로 열어 등록합니다. 링크를 묻는 화면이 나오면 붙여 넣으세요.</p>${copy}${reg('sec', '여기서 그냥 등록하기')}`
+    : iosTab ? `<p>아이폰은 <b>홈 화면에 추가한 뒤</b> 등록해야 오래 유지됩니다.</p><p>1. 아래 단추로 링크를 복사합니다.<br>2. 공유 단추를 누르고 「홈 화면에 추가」를 고릅니다.<br>3. 새로 생긴 아이콘으로 열어 등록합니다. 링크를 묻는 화면이 나오면 붙여 넣으세요.</p>${copy}${reg('sec', '여기서 그냥 등록하기')}${DEMO ? '<p><b>체험판에서는 「여기서 그냥 등록하기」를 누르세요.</b> 홈 화면 아이콘으로 열면 체험 자료가 이어지지 않습니다.</p>' : ''}`
     : `<p>이 휴대폰을 등록하면 다음부터 비밀번호 없이 바로 열립니다. 링크는 한 번만 쓸 수 있으니 <b>본인 휴대폰</b>에서 눌러 주세요.</p>${reg('', '이 휴대폰 등록하기')}`;
   return `<header><b>대기 근무표</b></header><main><h1>휴대폰 등록</h1>${errBox()}${body}<p class="sm">휴대폰 잠금을 꼭 켜 두세요. 잠금이 풀려 있으면 누구나 근무표를 볼 수 있습니다.</p></main>`;
 }
@@ -151,7 +152,7 @@ const person = id => S.people.find(p => p.id === id);
 const act = {
   reload: load, close: closeSheet,
   register: () => register(S.invite),
-  async dev(code) { if (!import.meta.env.DEV) return; const { data, error } = await db.functions.invoke('dev-link', { body: { code } }); if (error) throw error; await register(data.token); },
+  async dev(code) { if (!TRY) return; const { data, error } = await db.functions.invoke('dev-link', { body: { code } }); if (error) throw error; await register(data.token); },
   logoutAsk() { openSheet(`<h2>이 휴대폰의 등록을 해제할까요?</h2><p>다시 쓰려면 새 링크가 필요합니다.${S.me.admin_kind === 'main' ? ' <b>관리자의 새 링크는 이 앱에서 받을 수 없고, Supabase에 들어가 직접 만들어야 합니다.</b> 휴대폰을 바꾸는 거라면 「사람」의 「새 휴대폰으로 옮기기」를 쓰세요.' : ''}</p><button class="btn red" data-a="logout">등록 해제</button>`); },
   async logout() { await db.auth.signOut({ scope: 'local' }); reset(); S.view = 'start'; },
   async go(m) { S.data[m] ??= await rpc('get_month', { p_month: m }); S.month = m; },
@@ -175,7 +176,7 @@ const act = {
   async invite(id) {
     const link = `${location.origin}${location.pathname}#invite=${await rpc('create_invite', { p_member: id })}`;
     S.people = await rpc('admin_members');
-    openSheet(`<h2>${esc(person(id).code)} 등록 링크</h2><p>${person(id).code === S.me.code ? '새 휴대폰에서 여세요. 등록이 끝나면 지금 휴대폰은 끊깁니다.' : '본인에게만 보내세요.'} <b>링크를 먼저 연 사람이 등록됩니다.</b> 닫으면 다시 볼 수 없고, 새로 만들면 이 링크는 못 씁니다.</p><div class="link">${esc(link)}</div><button class="btn" data-a="copy" data-v="${esc(link)}">링크 복사</button>`);
+    openSheet(`<h2>${esc(person(id).code)} 등록 링크</h2><p>${person(id).code === S.me.code ? '새 휴대폰에서 여세요. 등록이 끝나면 지금 휴대폰은 끊깁니다.' : '본인에게만 보내세요.'} <b>링크를 먼저 연 사람이 등록됩니다.</b> 닫으면 다시 볼 수 없고, 새로 만들면 이 링크는 못 씁니다.</p><div class="link">${esc(link)}</div><button class="btn" data-a="copy" data-v="${esc(link)}">링크 복사</button>${DEMO ? `<a class="btn sec" href="${esc(link)}" target="_blank" rel="noopener">받은 사람 휴대폰인 척 새 탭에서 열기</a><p class="sm">체험판 링크는 이 브라우저에서만 열립니다. 다른 사람에게 보내도 등록되지 않습니다.</p>` : ''}`);
   },
   async copy(v) { try { await navigator.clipboard.writeText(v); copied('복사했습니다'); } catch { copied('복사하지 못했습니다'); } },
   revokeAsk(id) { openSheet(`<h2>${esc(person(id).code)}의 접속을 끊을까요?</h2><p>로그인된 휴대폰에서 바로 근무표를 볼 수 없게 됩니다. 다시 쓰려면 새로 초대해야 합니다. 근무 배정은 바뀌지 않습니다.</p><button class="btn red" data-a="revoke" data-v="${id}">접속 끊기</button>`); },
