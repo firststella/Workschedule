@@ -1,0 +1,23 @@
+select,textarea,input[type=date]{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border:1px solid #8a97a3;border-radius:8px;background:#fff;color:var(--ink);max-width:100%}
+select:focus-visible,textarea:focus-visible{outline:3px solid #e0a100;outline-offset:1px}
+textarea{width:100%;padding:8px 12px;line-height:1.5}
+.who{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:400}
+.pend{border:1px solid #d9a400;background:#fff8e0;border-radius:8px;padding:10px 12px;margin-bottom:12px}
+.p.vac{background:var(--red);color:#fff;font-weight:700}
+.p{overflow:hidden}
+.chg{text-decoration:underline;text-underline-offset:2px}
+button.row{width:100%}
+button:disabled{opacity:.35}
+nav button{white-space:nowrap}
+.two{display:flex;gap:8px}.two .btn{flex:1}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 4px;border-bottom:1px solid var(--line);font-size:14px}th{font-size:13px;color:var(--sub)}
+.gap td{border-top:3px solid var(--navy)}
+.num td+td,.num th+th{text-align:right}
+#sheet img{width:100%;border:1px solid var(--line);border-radius:8px}
+.gone b{text-decoration:line-through}
+@media print{
+  @page{margin:10mm}
+  body{background:#fff}header,nav,.no-print,#shade{display:none!important}
+  #app{max-width:none;padding:0}.wk,.wl{break-inside:avoid}.p{font-size:12px}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
