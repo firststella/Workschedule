@@ -1,0 +1,56 @@
+:root{color-scheme:light;--ink:#17212b;--sub:#5b6875;--line:#dde3e8;--bg:#eef1f4;--card:#fff;--navy:#1d3d5c;--em:#b3401f;--emb:#fbe9e3;--fo:#1f6288;--fob:#e4f0f7;--me:#ffe08a;--red:#c22f2f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+button:focus-visible,input:focus-visible{outline:3px solid #e0a100;outline-offset:1px}
+#app{max-width:412px;min-height:100vh;margin:0 auto;background:var(--card);padding-bottom:76px}
+#app.busy{opacity:.6;pointer-events:none}
+header{background:var(--navy);color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+header b{font-size:17px}
+header button{border:1px solid #ffffff80;border-radius:8px;padding:7px 12px;font-size:13px}
+main{padding:12px}
+main h1{font-size:20px;margin:0 0 8px}
+label{display:block;margin:12px 0 4px;font-weight:600}
+input{font:inherit;font-size:16px;width:100%;min-height:46px;padding:0 12px;border:1px solid #8a97a3;border-radius:8px;background:#fff;color:var(--ink)}
+.err{background:#fbe3e3;color:#8c1d1d;padding:10px 12px;border-radius:8px;margin-bottom:12px}
+.next{border-left:5px solid var(--em);background:var(--emb);padding:10px 12px;border-radius:0 8px 8px 0;margin-bottom:12px}
+.next.fo{border-color:var(--fo);background:var(--fob)}
+.next strong{display:block;font-size:19px}
+.month{display:flex;align-items:center;justify-content:space-between;margin:4px 0 8px}
+.month h1{margin:0}
+.month button{width:44px;height:44px;text-align:center;font-size:22px}
+.month button:disabled{opacity:.25}
+.tag{font-size:12px;padding:2px 7px;border-radius:5px;background:#e8ecef;font-weight:600;vertical-align:middle}
+.dow,.wk{display:grid;grid-template-columns:repeat(7,1fr)}
+.dow span{text-align:center;font-size:12px;color:var(--sub);padding:3px 0}
+.wl{font-size:12px;font-weight:700;padding:3px 7px;margin-top:6px;border-radius:5px 5px 0 0}
+.wl.em{background:var(--emb);color:var(--em)}.wl.fo{background:var(--fob);color:var(--fo)}
+.day{border:1px solid var(--line);margin:0 -1px -1px 0;min-height:88px;padding:2px;text-align:center;display:block;width:100%}
+.day.today{outline:2px solid var(--navy);outline-offset:-2px}
+.day.past{opacity:.5}
+.d{display:block;font-size:12px;font-weight:700}
+.hol .d{color:var(--red)}
+.p{display:block;font-size:10.5px;line-height:1.35;border-radius:3px;white-space:nowrap;color:var(--fo)}
+.p.s0.em{color:var(--em)}
+.p.mid{border-top:1px dashed var(--line)}
+.p.me{background:var(--me);color:var(--ink);font-weight:700}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:412px;display:flex;background:#fff;border-top:1px solid var(--line);z-index:2}
+nav button{flex:1;text-align:center;padding:16px 2px;color:var(--sub);font-size:14px}
+nav .on{color:var(--navy);font-weight:700;box-shadow:inset 0 3px var(--navy)}
+.btn{display:block;width:100%;text-align:center;background:var(--navy);color:#fff;padding:12px;border-radius:8px;font-weight:700;margin-top:10px}
+.btn.sec{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+.btn.red{background:var(--red)}
+.row{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:9px 0;min-height:48px}
+.row .g{flex:1}
+.sm{font-size:13px;color:var(--sub)}
+.mini{border:1px solid var(--line);border-radius:7px;min-width:44px;min-height:44px;padding:0 10px;text-align:center;font-size:13px}
+.mini.off{background:var(--red);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chips button{border:1px solid var(--line);border-radius:7px;padding:11px;font-size:13px}
+.chips .on{background:var(--navy);color:#fff}
+.link{word-break:break-all;background:var(--bg);padding:10px;border-radius:8px;font-size:13px;user-select:all}
+#shade{position:fixed;inset:0;background:#0008;z-index:3;display:flex;align-items:flex-end;justify-content:center}
+#shade[hidden]{display:none}
+#sheet{background:#fff;width:100%;max-width:412px;max-height:82vh;overflow:auto;border-radius:14px 14px 0 0;padding:16px}
+#sheet h2{font-size:18px;margin:0 0 6px}
+h3{font-size:14px;margin:14px 0 0}
