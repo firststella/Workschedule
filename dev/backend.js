@@ -19,7 +19,6 @@ grant usage on schema public, auth to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;`;
 
-export const emailOf = code => 'u' + Buffer.from(code, 'utf8').toString('hex') + '@workschedule.invalid';
 const hashPw = pw => { const s = randomBytes(16).toString('hex'); return s + ':' + scryptSync(pw, s, 32).toString('hex'); };
 const checkPw = (pw, h) => { const [s, k] = h.split(':'); return timingSafeEqual(scryptSync(pw, s, 32), Buffer.from(k, 'hex')); };
 
@@ -79,6 +78,8 @@ export async function createBackend(dataDir) {
     }
     if (u.pathname === '/auth/v1/logout') return { status: 204 };
     if (u.pathname === '/functions/v1/accept-invite') return accept(body);
+    // 시험용 지름길: 누구로든 들어가 볼 수 있게 등록 링크를 바로 준다. 실제 서비스에는 없다.
+    if (u.pathname === '/functions/v1/dev-link') return { status: 200, body: { token: (await db.query('select public.owner_invite($1) as t', [body.code])).rows[0].t } };
     const fn = u.pathname.match(/^\/rest\/v1\/rpc\/(\w+)$/);
     if (fn && method === 'POST') {
       try { return { status: 200, body: await rpc(claims ? 'authenticated' : 'anon', claims?.sub, fn[1], body) }; }
@@ -95,14 +96,13 @@ export const sampleOrders = () => Object.fromEntries(Object.keys(QUEUES).map((q,
   const s = (k * 2 + (r === '부' ? 3 : 0)) % 9; return [r, [...pilots[r].slice(s), ...pilots[r].slice(0, s)]];
 }))]));
 
-export const DEV_PASSWORD = 'test-1234';
-/** 관리자, 예비 관리자(정-01이 겸함), 정-03은 가입한 상태. 나머지는 초대 전. 1월은 공개, 2월은 공개 전. */
+/** 관리자, 예비 관리자(정-01이 겸함), 정-03은 등록한 상태. 나머지는 초대 전. 1월은 공개, 2월은 공개 전. */
 export async function seed(b) {
   await b.db.query("insert into public.members (code, admin_kind) values ('관리자', 'main')");
   for (const r of SEATS) for (const p of pilots[r]) await b.db.query('insert into public.members (code, seat, admin_kind) values ($1, $2, $3)', [p, r, p === '정-01' ? 'backup' : null]);
   const uid = {};
   for (const c of ['관리자', '정-01', '정-03']) {
-    uid[c] = await b.createUser(emailOf(c), DEV_PASSWORD);
+    uid[c] = await b.createUser(randomUUID() + '@workschedule.invalid', randomUUID());
     await b.db.query('update public.members set user_id = $1 where code = $2', [uid[c], c]);
   }
   const save = (m, start, r) => b.rpc('authenticated', uid.관리자, 'save_month', { p_month: m, p_start: start, p_next: r.next, p_excluded: [], p_duties: r.duties });

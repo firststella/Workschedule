@@ -15,7 +15,7 @@ Deno.serve(async (req) => {
     const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
     ({ status, body } = await acceptInvite({
       lookup: async (t: string) => must(await db.rpc('invite_lookup', { p_token: t })),
-      createUser: async (email: string, password: string) => must(await db.auth.admin.createUser({ email, password, email_confirm: true })).user!.id,
+      createUser: async (email: string, secret: string) => must(await db.auth.admin.createUser({ email, password: secret, email_confirm: true })).user!.id,
       deleteUser: async (id: string) => { must(await db.auth.admin.deleteUser(id)); },
       claim: async (t: string, id: string) => must(await db.rpc('claim_invite', { p_token: t, p_user: id })),
     }, await req.json()));
