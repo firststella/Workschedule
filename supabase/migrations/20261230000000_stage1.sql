@@ -115,17 +115,36 @@ begin
   return t;
 end $$;
 
--- 초대 링크에 넣을 값을 한 번만 돌려준다. 새로 만들면 이전 링크는 못 쓴다.
+-- 링크에 넣을 값을 한 번만 돌려준다. 새로 만들면 이전 링크는 못 쓴다. (안에서만 부른다)
+create function public.new_invite(p_member uuid) returns text
+language plpgsql security definer set search_path = '' as $$
+declare tok text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+begin
+  delete from public.invites where member_id = p_member;
+  insert into public.invites (token_hash, member_id) values (encode(sha256(convert_to(tok, 'UTF8')), 'hex'), p_member);
+  return tok;
+end $$;
+
+-- 자기 링크는 등록된 채로도 만들 수 있다(휴대폰 바꾸기). 새 휴대폰이 등록되면 옛 휴대폰은 끊긴다.
 create function public.create_invite(p_member uuid) returns text
 language plpgsql security definer set search_path = '' as $$
 declare t public.members := public.manage_target(p_member);
-  tok text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
 begin
-  if t.user_id is not null then raise exception '이미 가입했습니다. 접속을 끊은 뒤 다시 초대하세요.'; end if;
-  delete from public.invites where member_id = t.id;
-  insert into public.invites (token_hash, member_id) values (encode(sha256(convert_to(tok, 'UTF8')), 'hex'), t.id);
-  insert into public.logs (who, txt) values ((public.require_admin()).code, t.code || ' 초대 링크 만듦');
-  return tok;
+  if t.user_id <> auth.uid() then raise exception '이미 등록했습니다. 접속을 끊은 뒤 다시 초대하세요.'; end if;
+  insert into public.logs (who, txt) values ((public.require_admin()).code, t.code || ' 등록 링크 만듦');
+  return public.new_invite(t.id);
+end $$;
+
+-- 처음 관리자를 등록하거나 관리자가 휴대폰을 잃어버렸을 때, Supabase 주인이 SQL 화면에서 직접 부른다.
+-- 화면에서는 아무도 부를 수 없다: select public.owner_invite('관리자');
+create function public.owner_invite(p_code text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare mid uuid;
+begin
+  update public.members set user_id = null where code = p_code returning id into mid;
+  if mid is null then raise exception '없는 사람입니다.'; end if;
+  insert into public.logs (who, txt) values ('서버 주인', p_code || ' 접속을 끊고 등록 링크 만듦');
+  return public.new_invite(mid);
 end $$;
 
 -- 연결을 떼는 순간 이미 로그인된 휴대폰도 아무 자료를 못 읽는다.
@@ -184,14 +203,10 @@ begin
 end $$;
 
 -- ---- 초대 수락 (서버 기능 accept-invite만 부른다) ----
--- orphan: 같은 로그인 이름을 쓰지만 아무에게도 연결되지 않은 옛 계정. 지워야 새로 만들 수 있다.
-create function public.invite_lookup(p_token text) returns jsonb
+create function public.invite_lookup(p_token text) returns text
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('code', m.code, 'email', e.email, 'orphan',
-    (select u.id from auth.users u where u.email = e.email and not exists (select 1 from public.members x where x.user_id = u.id)))
-  from public.invites i join public.members m on m.id = i.member_id,
-    lateral (select 'u' || encode(convert_to(m.code, 'UTF8'), 'hex') || '@workschedule.invalid' as email) e
-  where i.token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex') and i.expires_at > now() and m.user_id is null
+  select m.code from public.invites i join public.members m on m.id = i.member_id
+  where i.token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex') and i.expires_at > now()
 $$;
 
 create function public.claim_invite(p_token text, p_user uuid) returns boolean
@@ -201,9 +216,8 @@ begin
   delete from public.invites where token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex') and expires_at > now()
     returning member_id into mid;
   if mid is null then return false; end if;
-  update public.members set user_id = p_user where id = mid and user_id is null;
-  if not found then return false; end if;
-  insert into public.logs (who, txt) select code, '초대 수락' from public.members where id = mid;
+  update public.members set user_id = p_user where id = mid;
+  insert into public.logs (who, txt) select code, '휴대폰 등록' from public.members where id = mid;
   return true;
 end $$;
 

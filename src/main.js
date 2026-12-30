@@ -10,7 +10,11 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const today = () => iso(new Date());
 const fmt = s => { const d = toDate(s); return `${d.getMonth() + 1}월 ${d.getDate()}일(${'일월화수목금토'[d.getDay()]})`; };
 const mname = m => `${+m.slice(0, 4)}년 ${+m.slice(5)}월`;
-const loginEmail = code => 'u' + [...new TextEncoder().encode(code)].map(b => b.toString(16).padStart(2, '0')).join('') + '@workschedule.invalid';
+const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
+const tokenIn = s => s.match(/(?:^|[#&?])invite=([0-9a-f]{64})(?![0-9a-f])/)?.[1] ?? null;
+// 메신저 안에서 열린 화면은 저장 공간이 따로라서, 거기서 등록하면 링크만 쓰고 만다.
+const inApp = /KAKAOTALK|NAVER\(|Line\/|Instagram|FBAN|FBAV/i.test(navigator.userAgent);
+const iosTab = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
 
 async function rpc(fn, args) {
   const { data, error, status } = await db.rpc(fn, args);
@@ -22,12 +26,13 @@ async function rpc(fn, args) {
 // ---- 불러오기 ----
 async function load() {
   const { data: { session } } = await db.auth.getSession();
-  if (!session) { S.view = 'login'; return; }
+  if (!session) { S.view = S.invite ? 'invite' : 'start'; return; }
   try { S.me = await rpc('home'); }
   catch (e) {
     if (e.status !== 403 && e.status !== 401) throw e;
-    await db.auth.signOut({ scope: 'local' }); reset(); S.view = 'login';
-    S.err = '접속이 끊겼습니다. 관리자에게 새 초대 링크를 부탁하세요.'; return;
+    await db.auth.signOut({ scope: 'local' }); reset(); S.view = S.invite ? 'invite' : 'start';
+    if (!S.invite) S.err = '이 휴대폰의 접속이 끊겼습니다. 관리자에게 새 링크를 부탁하세요.';
+    return;
   }
   const now = today().slice(0, 7), ms = S.me.months.map(m => m.month);
   if (!ms.includes(S.month)) S.month = ms.find(m => m >= now) ?? ms.at(-1) ?? null;
@@ -42,16 +47,18 @@ const byDay = m => { const t = {}; for (const d of S.data[m]?.duties ?? []) ((t[
 
 // ---- 들어오기 ----
 const errBox = () => S.err ? `<p class="err" role="alert">${esc(S.err)}</p>` : '';
-const loginView = () => `<header><b>대기 근무표</b></header><main><h1>로그인</h1>${errBox()}
-  <form data-f="login"><label for="code">이름</label><input id="code" name="username" autocomplete="username" placeholder="예: 정-03" required>
-  <label for="pw">비밀번호</label><input id="pw" type="password" autocomplete="current-password" required>
-  <button class="btn">들어가기</button></form>
-  <p class="sm">처음이거나 비밀번호를 잊었다면 관리자에게 초대 링크를 부탁하세요.</p></main>`;
-const inviteView = () => `<header><b>대기 근무표</b></header><main><h1>비밀번호 정하기</h1>${errBox()}
-  <p>앞으로 쓸 비밀번호를 정해 주세요. 관리자도 볼 수 없습니다.</p>
-  <form data-f="invite"><label for="pw">비밀번호 (8자 이상)</label><input id="pw" type="password" autocomplete="new-password" minlength="8" required>
-  <label for="pw2">한 번 더</label><input id="pw2" type="password" autocomplete="new-password" minlength="8" required>
-  <button class="btn">정하고 들어가기</button></form></main>`;
+const startView = () => `<header><b>대기 근무표</b></header><main><h1>휴대폰 등록</h1>${errBox()}
+  <p>관리자에게 받은 링크를 열거나, 아래에 붙여 넣으세요. 한 번 등록하면 다음부터는 바로 열립니다.</p>
+  <form data-f="paste"><label for="link">받은 링크</label><input id="link" autocomplete="off" required><button class="btn">이 휴대폰 등록하기</button></form>
+  ${import.meta.env.DEV ? '<h3>시험용: 바로 들어가기</h3>' + ['관리자', '정-01', '정-03'].map(c => `<button class="btn sec" data-a="dev" data-v="${c}">${c}</button>`).join('') : ''}</main>`;
+function inviteView() {
+  const copy = `<button class="btn" data-a="copy" data-v="${esc(location.origin + location.pathname + '#invite=' + S.invite)}">링크 복사</button>`;
+  const reg = (cls, t) => `<button class="btn ${cls}" data-a="register">${t}</button>`;
+  const body = inApp ? `<p><b>메신저 안에서 열렸습니다.</b> 여기서는 등록이 이어지지 않습니다. 링크를 복사해 Safari나 Chrome 주소창에 붙여 넣어 주세요.</p>${copy}`
+    : iosTab ? `<p>아이폰은 <b>홈 화면에 추가한 뒤</b> 등록해야 오래 유지됩니다.</p><p>1. 아래 단추로 링크를 복사합니다.<br>2. 공유 단추를 누르고 「홈 화면에 추가」를 고릅니다.<br>3. 새로 생긴 아이콘으로 열어 등록합니다. 링크를 묻는 화면이 나오면 붙여 넣으세요.</p>${copy}${reg('sec', '여기서 그냥 등록하기')}`
+    : `<p>이 휴대폰을 등록하면 다음부터 비밀번호 없이 바로 열립니다. 링크는 한 번만 쓸 수 있으니 <b>본인 휴대폰</b>에서 눌러 주세요.</p>${reg('', '이 휴대폰 등록하기')}`;
+  return `<header><b>대기 근무표</b></header><main><h1>휴대폰 등록</h1>${errBox()}${body}<p class="sm">휴대폰 잠금을 꼭 켜 두세요. 잠금이 풀려 있으면 누구나 근무표를 볼 수 있습니다.</p></main>`;
+}
 
 // ---- 달력 ----
 function cal() {
@@ -109,14 +116,14 @@ function ord() {
 }
 
 // ---- 사람 (관리자) ----
-const STATE = { joined: '가입함', invited: '초대함', none: '초대 전' };
+const STATE = { joined: '등록함', invited: '링크 보냄', none: '등록 전' };
 const ROLE = { main: '관리자', backup: '예비 관리자' };
 function people() {
-  return '<h1>사람</h1><p class="sm">초대 링크는 한 사람에게 한 번만 쓰이고 3일 뒤에 끝납니다. 휴대폰을 잃어버리면 접속을 끊고 다시 초대하세요.</p>' + S.people.map(p => {
-    const locked = p.code === S.me.code || (p.admin_kind === 'main' && S.me.admin_kind !== 'main');
+  return '<h1>사람</h1><p class="sm">등록 링크는 한 번만 쓰이고 3일 뒤에 끝납니다. 한 사람이 휴대폰 한 대를 씁니다. 휴대폰을 잃어버리면 접속을 끊고 새 링크를 보내세요.</p>' + S.people.map(p => {
+    const self = p.code === S.me.code, locked = p.admin_kind === 'main' && S.me.admin_kind !== 'main';
     const role = ROLE[p.admin_kind] && ROLE[p.admin_kind] !== p.code ? ` <span class="tag">${ROLE[p.admin_kind]}</span>` : '';
-    return `<div class="row"><span class="g"><b>${esc(p.code)}</b>${role}<br><span class="sm">${STATE[p.state]}</span></span>${locked ? '' : p.state === 'joined'
-      ? `<button class="mini" data-a="revokeAsk" data-v="${p.id}">접속 끊기</button>` : `<button class="mini" data-a="invite" data-v="${p.id}">${p.state === 'invited' ? '새 링크' : '초대 링크'}</button>`}</div>`;
+    return `<div class="row"><span class="g"><b>${esc(p.code)}</b>${role}<br><span class="sm">${STATE[p.state]}</span></span>${locked ? '' : self ? `<button class="mini" data-a="invite" data-v="${p.id}">새 휴대폰으로 옮기기</button>` : p.state === 'joined'
+      ? `<button class="mini" data-a="revokeAsk" data-v="${p.id}">접속 끊기</button>` : `<button class="mini" data-a="invite" data-v="${p.id}">${p.state === 'invited' ? '새 링크' : '등록 링크'}</button>`}</div>`;
   }).join('');
 }
 
@@ -124,23 +131,29 @@ function people() {
 function openSheet(h) { $('sheet').innerHTML = h + '<button class="btn sec" data-a="close">닫기</button>'; $('shade').hidden = false; $('sheet').scrollTop = 0; }
 function closeSheet() { $('shade').hidden = true; $('sheet').innerHTML = ''; }
 function draw() {
-  if (S.view !== 'app') { $('app').innerHTML = { load: `<main>${errBox() || '<p>불러오는 중입니다.</p>'}${S.err ? '<button class="btn" data-a="reload">다시 시도</button>' : ''}</main>`, login: loginView(), invite: inviteView() }[S.view]; return; }
+  if (S.view !== 'app') { $('app').innerHTML = { load: () => `<main>${errBox() || '<p>불러오는 중입니다.</p>'}${S.err ? '<button class="btn" data-a="reload">다시 시도</button>' : ''}</main>`, start: startView, invite: inviteView }[S.view](); return; }
   const tabs = [['cal', '달력'], ['ord', '순번'], ['ppl', '사람']];
-  $('app').innerHTML = `<header><b>대기 근무표</b><button data-a="logout">${esc(S.me.code)} 로그아웃</button></header><main>${errBox()}${{ cal, ord, ppl: people }[S.tab]()}</main>`
+  $('app').innerHTML = `<header><b>대기 근무표</b><button data-a="logoutAsk">${esc(S.me.code)} 등록 해제</button></header><main>${errBox()}${{ cal, ord, ppl: people }[S.tab]()}</main>`
     + (S.me.admin_kind ? `<nav>${tabs.map(([k, v]) => `<button class="${S.tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${v}</button>`).join('')}</nav>` : '');
 }
 
+let copyMsg = '';
+const copied = t => { copyMsg = t; };
 let busy = false;
 async function run(fn) {
   if (busy) return;
   busy = true; $('app').classList.add('busy'); S.err = '';
   try { await fn(); } catch (e) { S.err = e.message; closeSheet(); scrollTo(0, 0); }
   busy = false; $('app').classList.remove('busy'); draw();
+  if (copyMsg) { document.querySelectorAll('[data-a=copy]').forEach(b => { b.textContent = copyMsg; }); copyMsg = ''; }
 }
 const person = id => S.people.find(p => p.id === id);
 const act = {
   reload: load, close: closeSheet,
-  async logout() { await db.auth.signOut({ scope: 'local' }); reset(); S.view = 'login'; },
+  register: () => register(S.invite),
+  async dev(code) { if (!import.meta.env.DEV) return; const { data, error } = await db.functions.invoke('dev-link', { body: { code } }); if (error) throw error; await register(data.token); },
+  logoutAsk() { openSheet(`<h2>이 휴대폰의 등록을 해제할까요?</h2><p>다시 쓰려면 새 링크가 필요합니다.${S.me.admin_kind === 'main' ? ' <b>관리자의 새 링크는 이 앱에서 받을 수 없고, Supabase에 들어가 직접 만들어야 합니다.</b> 휴대폰을 바꾸는 거라면 「사람」의 「새 휴대폰으로 옮기기」를 쓰세요.' : ''}</p><button class="btn red" data-a="logout">등록 해제</button>`); },
+  async logout() { await db.auth.signOut({ scope: 'local' }); reset(); S.view = 'start'; },
   async go(m) { S.data[m] ??= await rpc('get_month', { p_month: m }); S.month = m; },
   async tab(v) { S.tab = v; scrollTo(0, 0); if (v === 'ord' && !S.plan) await openPlan(); if (v === 'ppl') S.people = await rpc('admin_members'); },
   day(s) {
@@ -162,30 +175,28 @@ const act = {
   async invite(id) {
     const link = `${location.origin}${location.pathname}#invite=${await rpc('create_invite', { p_member: id })}`;
     S.people = await rpc('admin_members');
-    openSheet(`<h2>${esc(person(id).code)} 초대 링크</h2><p>이 링크를 본인에게만 보내세요. 링크를 가진 사람이 가입할 수 있습니다. 닫으면 다시 볼 수 없고, 새로 만들면 이 링크는 못 씁니다.</p><div class="link">${esc(link)}</div><button class="btn" data-a="copy" data-v="${esc(link)}">링크 복사</button>`);
+    openSheet(`<h2>${esc(person(id).code)} 등록 링크</h2><p>${person(id).code === S.me.code ? '새 휴대폰에서 여세요. 등록이 끝나면 지금 휴대폰은 끊깁니다.' : '본인에게만 보내세요.'} <b>링크를 먼저 연 사람이 등록됩니다.</b> 닫으면 다시 볼 수 없고, 새로 만들면 이 링크는 못 씁니다.</p><div class="link">${esc(link)}</div><button class="btn" data-a="copy" data-v="${esc(link)}">링크 복사</button>`);
   },
-  async copy(v) { try { await navigator.clipboard.writeText(v); $('sheet').querySelector('[data-a=copy]').textContent = '복사했습니다'; } catch { $('sheet').querySelector('[data-a=copy]').textContent = '복사하지 못했습니다. 위 글자를 길게 눌러 복사하세요'; } },
+  async copy(v) { try { await navigator.clipboard.writeText(v); copied('복사했습니다'); } catch { copied('복사하지 못했습니다'); } },
   revokeAsk(id) { openSheet(`<h2>${esc(person(id).code)}의 접속을 끊을까요?</h2><p>로그인된 휴대폰에서 바로 근무표를 볼 수 없게 됩니다. 다시 쓰려면 새로 초대해야 합니다. 근무 배정은 바뀌지 않습니다.</p><button class="btn red" data-a="revoke" data-v="${id}">접속 끊기</button>`); },
   async revoke(id) { closeSheet(); await rpc('revoke_member', { p_member: id }); S.people = await rpc('admin_members'); },
 };
 const forms = {
-  async login() {
-    const code = $('code').value.trim().normalize('NFC'), password = $('pw').value;
-    await enter(code, password);
-  },
-  async invite() {
-    const password = $('pw').value;
-    if (password !== $('pw2').value) throw new Error('두 비밀번호가 다릅니다.');
-    const { data, error } = await db.functions.invoke('accept-invite', { body: { token: S.invite, password } });
-    if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error ?? '서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
-    S.invite = null; S.view = 'login';
-    await enter(data.code, password);
+  async paste() {
+    const t = tokenIn($('link').value.trim());
+    if (!t) throw new Error('등록 링크가 아닙니다. 받은 링크 전체를 붙여 넣어 주세요.');
+    await register(t);
   },
 };
-async function enter(code, password) {
-  const { error } = await db.auth.signInWithPassword({ email: loginEmail(code), password });
-  if (error) throw new Error(error.code === 'invalid_credentials' || error.status === 400 ? '이름 또는 비밀번호가 맞지 않습니다.' : '로그인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
-  reset(); await load();
+// 응답이 끊겨도 다시 누르면 이어지도록, 끝날 때까지 이번 등록에 쓴 값을 휴대폰에 남겨 둔다.
+async function register(token) {
+  let p = JSON.parse(localStorage.getItem('pending') ?? 'null');
+  if (p?.token !== token) { p = { token, id: hex(16), secret: hex(32) }; localStorage.setItem('pending', JSON.stringify(p)); }
+  const r = await db.functions.invoke('accept-invite', { body: p });
+  const { error } = await db.auth.signInWithPassword({ email: `u${p.id}@workschedule.invalid`, password: p.secret });
+  if (error) throw new Error((await r.error?.context?.json?.().catch(() => null))?.error ?? '서버에 연결하지 못했습니다. 다시 눌러 주세요.');
+  localStorage.removeItem('pending'); history.replaceState(null, '', location.pathname);
+  reset(); S.invite = null; await load();
 }
 
 document.addEventListener('click', e => {
@@ -197,9 +208,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet()
 // 다시 화면을 켜면 새 내용을 불러온다. 관리자가 순번을 손보는 중이면 그대로 둔다.
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'app' && S.tab === 'cal' && $('shade').hidden) run(load); });
 
-function start() {
-  const tok = location.hash.match(/^#invite=([0-9a-f]{64})$/)?.[1];
-  if (tok) { history.replaceState(null, '', location.pathname); S.invite = tok; S.err = ''; S.view = 'invite'; draw(); } else if (S.view === 'load') run(load);
-}
+// 이미 등록된 휴대폰이면 링크를 무시하고 바로 연다.
+function start() { S.invite = tokenIn(location.hash); run(load); }
 addEventListener('hashchange', start);
 draw(); start();
